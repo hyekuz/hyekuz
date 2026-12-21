@@ -71,11 +71,22 @@
       transform:scale(var(--tap-scale));transition:transform .08s ease;
       will-change:transform;filter:drop-shadow(0 5px 9px #8c557044)}
     body.tap .character {--tap-scale:.97}
+    .fx-layer {position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:20}
+    .pixel-hand {position:absolute; left:var(--x); top:var(--y); width:36px; height:40px;
+      image-rendering:pixelated; transform:translate(-35%,-20%) scale(1.15);
+      animation:hand-poke 340ms steps(4,end) forwards;
+      filter:drop-shadow(0 2px 0 #fff) drop-shadow(0 2px 2px #a64d7a)}
+    @keyframes hand-poke {
+      0%{opacity:1;transform:translate(-35%,-20%) scale(1.2)}
+      45%{opacity:1;transform:translate(-35%,-34%) scale(.92)}
+      100%{opacity:0;transform:translate(-35%,-56%) scale(.85)}
+    }
     @media(max-height:650px){.game-shell{min-height:0;padding:10px}
       .gauge-wrap{margin:3px 0 7px;padding:7px 10px}}
   </style>
 </head>
 <body>
+  <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
   <main class="game-shell">
     <div class="gauge-wrap">
       <div class="gauge-info">
@@ -104,6 +115,16 @@
     const IDLE_DELAY_MS = 1200;
     const DECAY_PER_SEC = 65;
 
+    const PIXEL_HAND_DATA_URL =
+      "data:image/svg+xml;utf8," +
+      encodeURIComponent(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 14" shape-rendering="crispEdges">
+          <path fill="#1b1824" d="M3 0h3v5h1V4h2v1h1v1h1v5h-1v2H9v1H3v-1H2V9H1V6h1V5h1V0z"/>
+          <path fill="#fff3e0" d="M4 1h1v6h1V5h1v2h1V6h1v5H8v1H4v-1H3V8H2V7h2V1z"/>
+          <path fill="#ffd1b3" d="M4 7h5v4H4z"/>
+        </svg>
+      `);
+
     IMAGE_PATHS.forEach((src) => {
       const img = new Image();
       img.src = src;
@@ -117,6 +138,7 @@
     let isDecaying = false;
 
     const charImg = document.getElementById("charImg");
+    const fxLayer = document.getElementById("fxLayer");
     const gaugeFill = document.getElementById("gaugeFill");
     const gaugeText = document.getElementById("gaugeText");
 
@@ -125,6 +147,17 @@
       // 6단계를 균등하게 나눠 단계마다 약 12번 터치가 필요하도록 설정
       return Math.min(IMAGE_PATHS.length - 1,
         Math.floor(value / (MAX_GAUGE / (IMAGE_PATHS.length - 1))) + 0);
+    }
+
+    function spawnPixelHand(x, y) {
+      const hand = document.createElement("img");
+      hand.className = "pixel-hand";
+      hand.src = PIXEL_HAND_DATA_URL;
+      hand.alt = "";
+      hand.style.setProperty("--x", `${x}px`);
+      hand.style.setProperty("--y", `${y}px`);
+      fxLayer.appendChild(hand);
+      hand.addEventListener("animationend", () => hand.remove(), { once: true });
     }
 
     function updateUI() {
@@ -146,6 +179,7 @@
       isDecaying = false;
       gauge = Math.min(MAX_GAUGE, gauge + TOUCH_ADD);
       updateUI();
+      spawnPixelHand(e.clientX, e.clientY);
 
       document.body.classList.remove("tap");
       void document.body.offsetWidth;
